@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {formatTemperature,condition,demoWeather,cities,hourlyRows,csv,forecastUrl,validateForecast} from "../weather.js";
+test("unit conversions and missing values",()=>{assert.equal(formatTemperature(0,"F"),"32°F");assert.equal(formatTemperature(25),"25°C");assert.equal(formatTemperature(null),"—");});
+test("known and unknown codes",()=>{assert.equal(condition(95)[0],"Thunderstorm");assert.equal(condition(999)[0],"Unknown");});
+test("demo has next 24 hours from current time and seven days",()=>{const d=demoWeather(cities.Peshawar);assert.equal(hourlyRows(d).length,24);assert.equal(hourlyRows(d)[0].time,d.current.time);assert.equal(d.daily.time.length,7);assert.equal(validateForecast(d),d);});
+test("CSV has 24 rows and preserves Celsius",()=>{const out=csv(hourlyRows(demoWeather(cities.Rome)));assert.equal(out.trim().split("\n").length,25);assert.match(out,/temperature_c/);});
+test("forecast query includes explicit timezone and parameters",()=>{let q=new URL(forecastUrl(cities.Berlin));assert.equal(q.searchParams.get("timezone"),"auto");assert.equal(q.searchParams.get("forecast_days"),"7");assert.equal(q.searchParams.get("latitude"),"52.52");});
+test("rejects malformed provider data",()=>assert.throws(()=>validateForecast({current:{}})));
+import {rowsForDay,sceneForCode,cityKey,validSavedLocation} from "../weather.js";
+test("day drilldown returns only requested local date",()=>{const d=demoWeather(cities.Berlin);const day=d.daily.time[3];const rows=rowsForDay(d,day);assert.equal(rows.length,24);assert.ok(rows.every(r=>r.time.startsWith(day)));assert.equal(rowsForDay(d,"missing").length,0);});
+test("scene mapping supports cloudy, clear, rain, snow",()=>{assert.equal(sceneForCode(63),"rain");assert.equal(sceneForCode(73),"snow");assert.equal(sceneForCode(3),"cloudy");assert.equal(sceneForCode(0),"clear");});
+test("favorite location validation rejects malformed coordinates",()=>{assert.ok(validSavedLocation(cities.Peshawar));assert.equal(validSavedLocation({...cities.Peshawar,latitude:120}),false);assert.equal(cityKey(cities.Peshawar),"34.015,71.580");});
